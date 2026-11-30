@@ -20,6 +20,8 @@
   //   target — the id of an on-screen button to frame with the neon-yellow box
   //   place  — (optional) 'center' just floats the card (only if there's nothing
   //            on-screen to box). We try to give EVERY step a box to point at.
+  // 🖐️ the same step in the words of whatever is being used (keyhint.js): finger, keyboard / mouse, or controller
+  const say = (touch, keys, pad) => window.TDInput ? TDInput.pick(touch, keys, pad) : touch;
   const TOURS = {
     menu: [
       { text: "👋 Welcome to Touchdown Fun! Use the ◀ ▶ arrows to pick your team.", target: 'tm-next' },
@@ -29,10 +31,10 @@
       { text: "▶️ When you're ready, tap PLAY. Have fun out there, coach!", target: 'tm-play' },
     ],
     offense: [
-      { text: "🏈 You're on OFFENSE (the cyan team). Tap HIKE to start the play.", target: 'btn-snap' },
-      { text: "🎯 To pass, just TAP the receiver you want to throw to — or press 1, 2, or 3.", target: 'pass-grid' },
+      { text: () => say("🏈 You're on OFFENSE (the cyan team). Tap HIKE to start the play.", "🏈 You're on OFFENSE (the cyan team). Press SPACE (or click HIKE) to start the play.", "🏈 You're on OFFENSE (the cyan team). Press A to start the play."), target: 'btn-snap' },
+      { text: () => say("🎯 To pass, just TAP the receiver you want to throw to — or tap 1, 2, or 3.", "🎯 To pass, press 1, 2, or 3 — or click the receiver you want.", "🎯 To pass, press LB, RB or RT for receiver 1, 2 or 3."), target: 'pass-grid' },
       { text: "🏃 Move around with these arrows. Cross the far goal line for a TOUCHDOWN!", target: 'dpad' },
-      { text: "🤝 Or tap HAND to give the ball to your running back and run it up the middle.", target: 'btn-hand' },
+      { text: () => say("🤝 Or tap HAND to give the ball to your running back and run it up the middle.", "🤝 Or press H to give the ball to your running back and run it up the middle.", "🤝 Or press Y to give the ball to your running back and run it up the middle."), target: 'btn-hand' },
     ],
     defense: [
       { text: "🛡️ Now you're on DEFENSE! You're the player with the YOU tag — move with these arrows.", target: 'dpad' },
@@ -82,7 +84,7 @@
     if (anyModalOpen()) { setTimeout(show, 400); return; }   // let a popup finish first
     const u = build();
     const step = steps[idx];
-    u.txt.innerHTML = step.text;
+    u.txt.innerHTML = typeof step.text === 'function' ? step.text() : step.text;
     u.next.textContent = (idx === steps.length - 1) ? "Got it! 🏈" : 'Next ▶';
 
     u.dots.innerHTML = '';
