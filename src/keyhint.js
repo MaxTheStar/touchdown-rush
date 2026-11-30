@@ -31,4 +31,15 @@
     return true;
   }
   window.TDKeyHint = { show, WHY, _hide: () => { if (bar) bar.style.display = 'none'; } };
+
+  // 🖐️ WHAT ARE YOU PLAYING WITH? (Round 31, pick ⑧) 'touch' | 'keys' | 'pad': whatever was used last, so a hint never says "Press SPACE" to a phone. A controller
+  // is known from body.padmode (gamepad.js sets it and takes it off); a real key or mouse means 'keys', a finger means 'touch'. Test events are ignored.
+  const finger = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+  let last2 = finger ? 'touch' : 'keys';
+  const changed = () => document.dispatchEvent(new Event('tdinput'));
+  const use = m => { if (m !== last2) { last2 = m; changed(); } };
+  window.addEventListener('keydown', e => { if (e.isTrusted && !/^(Shift|Control|Alt|Meta)$/.test(e.key)) use('keys'); }, true);
+  window.addEventListener('pointerdown', e => { if (e.isTrusted) use(e.pointerType === 'mouse' ? 'keys' : 'touch'); }, true);
+  const mode = () => (document.body && document.body.classList.contains('padmode')) ? 'pad' : last2;
+  window.TDInput = { mode, pick: (touch, keys, pad) => ({ touch, keys, pad })[mode()] };
 })();

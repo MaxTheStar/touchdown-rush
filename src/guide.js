@@ -76,18 +76,27 @@
       ['H', 'Hand it off'],
       ['P', 'Pitch (lateral)'],
       ['T', 'Throw it away'],
-      ['1  2  3', 'Throw to receiver 1, 2 or 3']
+      ['1  2  3', 'Throw to receiver 1, 2 or 3'],
+      ['SPACE', 'Also: press during a timing moment, kick (aim, then power), move the other team\'s drive along, continue at a break'],
+      ['1  2  3  4  5', '4th down: play · kick or punt · fake · QB sneak · take a safety'],
+      ['1  2  3', 'After a touchdown: kick · go for two · celebrate. Onside question: 1 try it · 2 kick off normally'],
+      ['TAB', 'Highlight the buttons on screen (SHIFT+TAB goes back), ENTER presses, ESC lets go'],
+      ['In a pop-up', 'Arrows or TAB move the gold highlight, ENTER or SPACE presses it, ESC closes the pop-up'],
+      ['ESC', 'Pause / resume'],
+      ['W A S D', 'Player 2 in two-player mode']
     ]],
     ['🎮 CONTROLLER', [
       ['Stick / D-pad', 'Move (and flip teams on the front screen)'],
-      ['A', 'HIKE · start · back to the menu · 4th down: play it'],
-      ['B', 'Break the tackle (same as E) · 4th down: kick or punt'],
-      ['X', 'Dive · 4th down: fake'],
-      ['Y', 'Hand it off · 4th down: QB sneak'],
+      ['A', 'HIKE · start · back to the menu · timing moments · kick (aim, then power) · move the other team\'s drive along · 4th down: play it · after a touchdown: kick · onside: try it'],
+      ['B', 'Break the tackle (same as E) · 4th down: kick or punt · after a touchdown: go for two · onside: kick off normally'],
+      ['X', 'Dive · 4th down: fake · after a touchdown: celebrate'],
+      ['Y', 'Hand it off · 4th down: QB sneak · press the highlighted button'],
+      ['Right stick', 'Highlight the other buttons on screen (the D-pad works too between plays), then Y presses it'],
+      ['Front screen', 'D-pad up / down or the right stick highlights a button, A presses it. Left / right pick a team'],
       ['LB  RB  RT', 'Throw to receiver 1, 2, 3'],
       ['LT', 'Pitch'], ['Back / Select', 'Throw it away · 4th down: take a safety'],
       ['L3  R3', 'QB slide · pump fake'], ['Start', 'Pause / resume'],
-      ['In a pop-up', 'Stick / D-pad moves the gold highlight, A presses it, B closes the pop-up']
+      ['In a pop-up', 'Stick / D-pad moves the gold highlight (left / right move a slider), A presses it, B closes the pop-up']
     ]]
   ];
   function keysHTML() {

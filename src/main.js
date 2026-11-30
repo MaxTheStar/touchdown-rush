@@ -7166,7 +7166,7 @@ function updateHUD() {
   if (G.state === 'kickoff') {
     hud.down.setText(G.pickSix ? 'INTERCEPTION!' : 'KICKOFF');
     hud.spot.setText(G.pickSix ? 'Run it back to THEIR endzone!' : 'Catch it and run it back!');
-    hud.help.setText(G.koLive ? 'RUN IT BACK! ⬆  ·  swipe = DASH' : 'Here comes the kick…');
+    hud.help.setText(G.koLive ? inputWords('RUN IT BACK! ⬆  ·  swipe = DASH', 'RUN IT BACK! ⬆ with the arrow keys', 'RUN IT BACK! ⬆ with the stick') : 'Here comes the kick…');
     return;
   }
 
@@ -7176,19 +7176,22 @@ function updateHUD() {
   hud.spot.setText('Ball on the ' + describeSpot(G.losYards));
 
   if (G.state === 'presnap') {
-    hud.help.setText('Press SPACE to hike the ball');
+    hud.help.setText(inputWords('Tap HIKE to snap the ball', 'Press SPACE to hike the ball', 'Press A to hike the ball'));
   } else if (G.state === 'live' && canPass() && G.ballCarrier !== offense[0]) {
     // The RB (or a receiver) has it behind the line — the trick play is ON.
-    hud.help.setText('TRICK PLAY! TAP a receiver to throw — or just run it!');
+    hud.help.setText(inputWords('TRICK PLAY! TAP a receiver to throw — or just run it!', 'TRICK PLAY! Throw with 1 2 3 — or just run it!', 'TRICK PLAY! Throw with LB RB RT — or just run it!'));
   } else if (G.state === 'live' && G.ballCarrier === offense[0] && !G.hasPassed) {
-    hud.help.setText('TAP a receiver to throw (or 1/2/3)   ·   H hand off   ·   arrows = scramble');
+    hud.help.setText(inputWords('TAP a receiver to throw   ·   HAND hands off   ·   arrows scramble', 'TAP a receiver to throw (or 1/2/3)   ·   H hand off   ·   arrows = scramble', 'LB RB RT throw   ·   Y hand off   ·   stick = scramble'));
   } else if (G.state === 'live') {
-    hud.help.setText('Run to the endzone!  ·  swipe the field = DASH / cut');
+    hud.help.setText(inputWords('Run to the endzone!  ·  swipe the field = DASH / cut', 'Run to the endzone!  ·  SPACE or E = hurdle / juke', 'Run to the endzone!  ·  B = hurdle / juke'));
   } else {
     hud.help.setText('');
   }
 }
 
+// 🖐️ the same hint in the words of whatever is being used (keyhint.js knows: finger, keyboard / mouse, or controller)
+function inputWords(touchText, keyText, padText) { return window.TDInput ? TDInput.pick(touchText, keyText, padText) : keyText; }
+document.addEventListener('tdinput', () => { if (G.state === 'presnap' || G.state === 'live' || G.state === 'kickoff') updateHUD(); });
 function ordinal(n) { return ['', '1ST', '2ND', '3RD', '4TH'][n] || n + 'TH'; }
 function describeSpot(yds) {
   yds = Math.max(1, Math.min(99, Math.round(yds)));   // penalties and returns leave fractions ("own 27.00224146206109" was on screen)

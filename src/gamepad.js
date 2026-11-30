@@ -140,7 +140,7 @@
       return ((TOP_ROW[a.id] || 0) - (TOP_ROW[b.id] || 0)) || (side(A) - side(B)) || (A.top - B.top) || (A.left - B.left);
     });
   }
-  function clearField() { if (fieldEl) fieldEl.classList.remove('pad-focus'); fieldEl = null; }
+  function clearField() { if (fieldEl) fieldEl.classList.remove('pad-focus', 'pad-field', 'pad-rel'); fieldEl = null; }
   function pressField() {
     const e = fieldEl; if (!e || !shown(e)) { clearField(); return false; }
     clearField();
@@ -148,7 +148,7 @@
     if (typeof e.onclick === 'function') e.click();
     return true;
   }
-  function setField(e) { if (fieldEl && fieldEl !== e) fieldEl.classList.remove('pad-focus'); fieldEl = e; if (e) { styleOnce(); e.classList.add('pad-focus'); fieldAt = performance.now(); } }
+  function setField(e) { if (fieldEl && fieldEl !== e) fieldEl.classList.remove('pad-focus', 'pad-field', 'pad-rel'); fieldEl = e; if (e) { styleOnce(); e.classList.add('pad-focus', 'pad-field'); if (getComputedStyle(e).position === 'static') e.classList.add('pad-rel'); fieldAt = performance.now(); } }   // .pad-field shows the letter that presses it
   // right / down = the next button, left / up = the previous one, going round the list in screen order (left side of the screen first, top to bottom). ⚠️ A plain
   // ordered ring on purpose: "nearest button in that direction" was tried first and left some buttons that no direction could ever reach (found by testing).
   function stepField(dx, dy) {
@@ -180,9 +180,9 @@
 
   // ---- 🎮 BUTTON PROMPTS (Round 30, pick ⑧): `body.padmode` while the controller was the LAST thing used; a finger, the mouse or a key takes it straight off ----
   let padmode = false;
-  const setPadMode = on => { if (on !== padmode) { padmode = on; if (document.body) document.body.classList.toggle('padmode', on); } };
+  const setPadMode = on => { if (on !== padmode) { padmode = on; if (document.body) { document.body.classList.toggle('padmode', on); document.dispatchEvent(new Event('tdinput')); } } };
   ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(ev => window.addEventListener(ev, e => { if (e.isTrusted !== false) setPadMode(false); }, true));
-  const usedNow = p => p.buttons.some(b => b && (b.pressed || b.value > 0.5)) || Math.abs(p.axes[0] || 0) > DZ || Math.abs(p.axes[1] || 0) > DZ;
+  const usedNow = p => p.buttons.some(b => b && (b.pressed || b.value > 0.5)) || [0, 1, 2, 3].some(i => Math.abs(p.axes[i] || 0) > DZ);   // both sticks: the right one highlights buttons, and its letters must show
 
   // one frame of input (also callable by hand for tests)
   function poll() {

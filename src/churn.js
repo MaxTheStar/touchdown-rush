@@ -42,7 +42,7 @@
     if (open || !eligible(ctx) || typeof done !== 'function') return false;
     usedInQuarter = ctx.quarter;
     open = true; tapAt = null; doneCb = done; t0 = performance.now();
-    try { td().sayComment('💪 WRAPPED UP! Drive your legs, hit SPACE!'); } catch (e) {}
+    try { td().sayComment('💪 WRAPPED UP! Drive your legs, ' + (window.TDInput ? TDInput.pick('tap HIKE!', 'hit SPACE!', 'hit A!') : 'hit SPACE!')); } catch (e) {}
     timer = setTimeout(finish, winMs());
     return true;
   }
