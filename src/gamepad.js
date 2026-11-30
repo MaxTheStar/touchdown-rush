@@ -155,6 +155,9 @@
       if (A) press('btn-onside'); else if (B) press('btn-kickoff');
       keep(p); return true;
     }
+    // 🙌 TIMING MOMENTS (Round 31, pick ③): jump ball, toe-tap, fall-on-it, goal line, knock-down... all use the one jumpball.js panel (#jb-over), which took a touch
+    // or SPACE. A presses it, once per press, at the exact moment a finger would: the timing bar and every table are the panel's own, so it is no easier.
+    if (visible('jb-over')) { release(t); if (A) press('jb-over'); keep(p); return true; }
     // 🦶 KICKING (Round 31, pick ②): field goals, punts and kickoffs took a tap or SPACE only. A makes the SAME three presses (aim, power, continue) by calling
     // the kick screen's own tap(), once per press (edge-triggered), so a held button never counts twice.
     if (G.state === 'kick' && window.KickGame && KickGame.isActive && KickGame.isActive()) { release(t); if (A) KickGame.tap(); keep(p); return true; }
