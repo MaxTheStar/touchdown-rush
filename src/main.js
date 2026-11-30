@@ -1016,22 +1016,27 @@ function controlBallCarrier() {
   }
   // 🔄 A pitch is a lateral, so it works in the open field too — not only behind
   // the line like a pass. (Read after the pass block so a tap is never both.)
-  if (consume('pitch') || Phaser.Input.Keyboard.JustDown(keys.pitch)) pitch();
+  if (actionPressed('pitch', keys.pitch)) { if (pitchTarget()) pitch(); else keyHint('pitch'); }
   // 🧤 …and a quarterback under pressure can put it in the stands (throwaway.js).
-  if (consume('throwaway') || Phaser.Input.Keyboard.JustDown(keys.throwaway)) throwAway();
+  if (actionPressed('throwaway', keys.throwaway)) { const st = throwAwayState(); if (st && st.available) throwAway(); else keyHint('throwaway'); }
   // 🤸 …and a runner a stretch short of the line can dive for it (dive.js).
-  if (consume('dive') || Phaser.Input.Keyboard.JustDown(keys.dive)) dive();
+  if (actionPressed('dive', keys.dive)) { const st = diveState(); if (st && st.available) dive(); else keyHint('dive'); }
   // 🧢 …and a quarterback with a covered receiver can pump-fake first.
-  if (consume('pump') || Phaser.Input.Keyboard.JustDown(keys.pump)) pumpFake();
+  if (actionPressed('pump', keys.pump)) { if (pumpState()) pumpFake(); else keyHint('pump'); }
   // 🛝 …and a quarterback who has scrambled across the line can go down feet first (slide.js).
-  if (consume('slide') || Phaser.Input.Keyboard.JustDown(keys.slide)) slideDown();
+  if (actionPressed('slide', keys.slide)) { const st = slideState(); if (st && st.available) slideDown(); else keyHint('slide'); }
   // ⌨️ SPACE (or the big HIKE button) is the runner's "move" once the ball is snapped: a man dead ahead
   // gets hurdled, otherwise a man closing from the side gets juked. No tiny button to chase.
   // ⌨️ E = the runner's BREAK-THE-TACKLE key: the same move SPACE makes after the snap (hurdle a man dead ahead, otherwise juke one closing from the
   // side), on its own key so it is not tied to the big HIKE button. It never does the hook-and-lateral pitch (that stays on SPACE).
-  if (consume('move') || Phaser.Input.Keyboard.JustDown(keys.move)) { if (hurdleState()) hurdle(); else if (jukeState()) juke(); }   // (consume('move') = a controller's B button, gamepad.js)
+  if (actionPressed('move', keys.move)) { if (hurdleState()) hurdle(); else if (jukeState()) juke(); else keyHint('move'); }   // ('move' = E or a controller's B button)
   if (consume('snap') || Phaser.Input.Keyboard.JustDown(keys.snap)) { if (window.TDHookLat && TDHookLat.ready()) pitch(); else if (hurdleState()) hurdle(); else if (jukeState()) juke(); }
 }
+
+// ⌨️🎮 one action press from either source (an on-screen / controller flag, or the key). ⚠️ BOTH are always read, so neither can linger and fire on a later frame.
+function actionPressed(flag, key) { const a = consume(flag), b = Phaser.Input.Keyboard.JustDown(key); return a || b; }
+// a press that cannot act right now says why (keyhint.js); words only, no rule changes
+function keyHint(name) { if (window.TDKeyHint && G.state === 'live') TDKeyHint.show(name); }
 
 // Player 2 drives their defender with WASD keys or the top D-pad.
 // Tackles/sacks/pass break-ups still happen automatically on contact.
