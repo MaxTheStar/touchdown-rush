@@ -55,10 +55,11 @@
   // pop-up is open the stick/D-pad moves a gold highlight between its buttons, A presses the highlighted one, B closes the pop-up. The game itself gets
   // no input meanwhile (a pop-up is a pause for the fingers too). The highlight starts on the pop-up's PRIMARY button (`.yes`, e.g. LET'S PLAY) when it has one.
   const OVERLAYS = '.ov, #sp-panel, #mr-panel, #ha-panel, #sc-modal, #toss-panel, #pen-panel, #flag-panel';   // #toss-panel = the coin toss card (found by the final check: it is not an .ov, and G.state stays 'menu' under it)
-  const FOCUSABLE = '.ov-btn, .st-sw, .st-op, [data-act], [data-a], [data-pred], [data-ct], .dr-mini, .dr-tab, button, .choice, .ts-btn, .ts-opt, .pn-choice, .fl-choice';   // .ts-* = the coin toss card
-  const isPrimary = e => e.classList.contains('yes') || e.classList.contains('go');
+  const FOCUSABLE = '.ov-btn, .st-sw, .st-op, [data-act], [data-a], [data-pred], [data-ct], .dr-mini, .dr-tab, button, .choice, .ts-btn, .ts-opt, .pn-choice, .fl-choice, input[type=range]';   // .ts-* = the coin toss card
+  const isPrimary = e => e.classList.contains('yes') || e.classList.contains('go') || e.classList.contains('tour-next');
   const shown = el => { if (!el) return false; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   function topOverlay() {
+    const tour = document.querySelector('.tour-card'); if (shown(tour)) return tour;      // 🎓 the first-time tutorial card sits above everything and holds the snap: it must be answerable by pad and keys
     let best = null, bz = -1;
     document.querySelectorAll(OVERLAYS).forEach((el, i) => { if (!shown(el) || el.closest('#hud')) return; const z = (parseInt(getComputedStyle(el).zIndex, 10) || 0) * 1000 + i; if (z >= bz) { bz = z; best = el; } });
     return best;
@@ -93,6 +94,8 @@
     const c = ov.querySelector('[id$="-close"]') || focusables(ov).find(e => /^\W*(close|done|back|ok|cancel|keep playing|skip|no|resume)\b/i.test(e.textContent.trim()));
     if (c) { c.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true })); if (typeof c.onclick === 'function') c.click(); }
   }
+  // a highlighted slider (the sound mixer): left / right move it, the same `input` event a finger drag sends
+  function adjustRange(el, by) { const lo = +el.min || 0, hi = el.max === '' ? 100 : +el.max; el.value = Math.max(lo, Math.min(hi, (+el.value) + by)); el.dispatchEvent(new Event('input', { bubbles: true })); }
   // returns true if a pop-up took this frame's input
   function overlayFrame(p, A, B, L, R, U, D) {
     const ov = topOverlay();
@@ -104,7 +107,7 @@
     if (focusEl && !ov.contains(focusEl)) clearFocus();
     if (!focusEl) overlayStep(ov, 0);
     const now = performance.now(), dir = (L || U) ? -1 : (R || D) ? 1 : 0;
-    if (dir && now - navDirAt > 230) { navDirAt = now; overlayStep(ov, dir); }
+    if (dir && now - navDirAt > 230) { navDirAt = now; if (focusEl && focusEl.type === 'range' && (L || R)) adjustRange(focusEl, L ? -10 : 10); else overlayStep(ov, dir); }
     if (!dir) navDirAt = 0;
     if (A) overlayPress(ov); else if (B) overlayClose(ov);
     return true;
@@ -118,8 +121,12 @@
   const OWN_KEY = { 'btn-snap': 1, 'btn-1': 1, 'btn-2': 1, 'btn-3': 1, 'btn-hand': 1, 'btn-dive': 1, 'btn-pitch': 1, 'btn-throwaway': 1, 'btn-slide': 1, 'btn-pump': 1, 'btn-pause': 1, 'btn-hurdle': 1, 'btn-juke': 1, 'btn-fs': 1 };
   const TOP_ROW = { 'btn-mute': 1, 'btn-view': 1, 'btn-mode': 1 };
   const FIELD_SEL = '.btn[id], .dc-btn, .ice-btn, #ret-calls [data-c]';
+  const MENU_SEL = '.tm-btn, .meta-btn, .diff-btn, #tm-resume-go, #tm-resume-x, #xp-bar, #chal-bar, #trophy-bar, #road-bar, #btn-mute';   // every button on the front screen
+  const onFrontScreen = () => !!document.body && document.body.classList.contains('menu');
   let fieldEl = null, fieldAt = 0, rsHeld = false, rsAt = 0, fieldState = '';
   function fieldItems() {
+    if (onFrontScreen()) return [...document.querySelectorAll(MENU_SEL)].filter(e => shown(e) && e.id !== 'tm-prev' && e.id !== 'tm-next')   // (left / right already flip teams)
+      .sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return (Math.abs(A.top - B.top) > 12 ? A.top - B.top : A.left - B.left); });
     return [...document.querySelectorAll(FIELD_SEL)].filter(e => {
       if (e.id && (OWN_KEY[e.id] || /^btn2?-(up|down|left|right)$/.test(e.id))) return false;
       if (e.closest('#fourth-down, #pat-choice, #onside-panel')) return false;
@@ -131,6 +138,13 @@
     });
   }
   function clearField() { if (fieldEl) fieldEl.classList.remove('pad-focus'); fieldEl = null; }
+  function pressField() {
+    const e = fieldEl; if (!e || !shown(e)) { clearField(); return false; }
+    clearField();
+    for (const type of ['pointerdown', 'pointerup']) e.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+    if (typeof e.onclick === 'function') e.click();
+    return true;
+  }
   function setField(e) { if (fieldEl && fieldEl !== e) fieldEl.classList.remove('pad-focus'); fieldEl = e; if (e) { styleOnce(); e.classList.add('pad-focus'); fieldAt = performance.now(); } }
   // right / down = the next button, left / up = the previous one, going round the list in screen order (left side of the screen first, top to bottom). ⚠️ A plain
   // ordered ring on purpose: "nearest button in that direction" was tried first and left some buttons that no direction could ever reach (found by testing).
@@ -157,11 +171,7 @@
     let used = false;
     if (!moving) { if (edge(p, 14)) dx = -1; else if (edge(p, 15)) dx = 1; else if (edge(p, 12)) dy = -1; else if (edge(p, 13)) dy = 1; }
     if (dx || dy) used = stepField(dx, dy);
-    if (Y && fieldEl) {
-      const e = fieldEl; clearField();
-      for (const type of ['pointerdown', 'pointerup']) e.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
-      return true;
-    }
+    if (Y && fieldEl) { pressField(); return true; }
     return used && !moving;
   }
 
@@ -188,7 +198,16 @@
     if (G.state === 'menu') {
       release(t);
       const now = performance.now();
-      if ((L || R) && now - navAt > 280) { navAt = now; if (t.menuNav) t.menuNav(L ? -1 : 1); }
+      // 🎮 (Round 31, pick ⑥) the front screen's other buttons (team, season, shop, difficulty...): D-pad up/down or the right stick highlights one, A presses it, B lets go
+      if (onFrontScreen()) {
+        const rx = p.axes[2] || 0, ry = p.axes[3] || 0, rs = Math.abs(rx) > 0.55 || Math.abs(ry) > 0.55;
+        if (rs && (!rsHeld || now - rsAt > 300)) { rsAt = now; stepField((Math.abs(rx) > Math.abs(ry) ? rx : ry) > 0 ? 1 : -1, 0); }
+        rsHeld = rs;
+        if (edge(p, 13)) stepField(1, 0); else if (edge(p, 12)) stepField(-1, 0);
+        if (B) clearField();
+        if (A && fieldEl && !overlayOpen()) { pressField(); keep(p); return true; }
+      }
+      if ((L || R) && now - navAt > 280) { navAt = now; clearField(); if (t.menuNav) t.menuNav(L ? -1 : 1); }
       // ⚠️ START ONLY FROM THE REAL FRONT SCREEN (body.menu). G.state is ALSO 'menu' while the scouting card and the coin toss hold the kickoff, and without this guard
       // an A press on one of those restarted the whole game (the final verification caught it: scouting card, toss, new game, scouting card, forever).
       if (A && !overlayOpen() && document.body.classList.contains('menu') && t.startGameWithTeam) t.startGameWithTeam();
@@ -289,5 +308,5 @@
       hint: 'The controller buzzes on big hits, touchdowns, turnovers and flags.', onChange: v => { rumbleOn = !!v; } });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.TDPad = { poll, pad, pads, padMode: () => padmode, start, stop, isRunning: () => running, rumble, _rumbleCalls: () => rumbleCalls };
+  window.TDPad = { ui: { topOverlay, overlayStep, overlayPress, overlayClose, clearFocus, adjustRange, focused: () => focusEl, stepField, pressField, clearField, fieldFocused: () => fieldEl, press, visible }, poll, pad, pads, padMode: () => padmode, start, stop, isRunning: () => running, rumble, _rumbleCalls: () => rumbleCalls };
 })();
