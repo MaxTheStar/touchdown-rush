@@ -23,6 +23,7 @@
 (function () {
   'use strict';
   const DZ = 0.4;
+  const ACTION_STATES = { presnap: 1, live: 1, pass: 1, kickoff: 1, loose: 1, qbreak: 1, replay: 1, dpresnap: 1, dlive: 1, dpass: 1 };
   const td = () => window.__td || null;
   let enabled = true, running = false, prev = [], navAt = 0, hadDir = false;
 
@@ -141,6 +142,21 @@
     // ---- pause (Start) ----
     if (edge(p, 9) && window.TDPause) { try { if (TDPause.isPaused()) TDPause.resume(); else if (TDPause.canPause && TDPause.canPause()) TDPause.pause(); } catch (e) {} }
     if (window.TDPause && TDPause.isPaused && TDPause.isPaused()) { release(t); keep(p); return true; }
+    // ---- 🎮 NEVER STUCK (Round 31, pick ①): the screens that waited for a finger or a key and ignored a controller, which left a controller player stranded ----
+    // After a touchdown: the extra-point panel. The face buttons press its rows (so every guard on a real tap applies, and no tap flag is left lying around).
+    if (G.state === 'patdecision' && visible('pat-choice')) {
+      release(t);
+      if (A) press('btn-xp'); else if (B) press('btn-two'); else if (X && visible('btn-celeb')) press('btn-celeb');
+      keep(p); return true;
+    }
+    // The ⚡ onside-kick question after you score: A tries it (its highlighted row), B kicks off normally.
+    if (visible('onside-panel') && visible('btn-onside')) {
+      release(t);
+      if (A) press('btn-onside'); else if (B) press('btn-kickoff');
+      keep(p); return true;
+    }
+    // The other team's drive (one player): A moves it along, exactly what a tap or SPACE does.
+    if (G.state === 'dsim') { release(t); if (A && t.DefenseSim) t.DefenseSim.tap(); keep(p); return true; }
     // ---- the 4th-down panel: the face buttons pick a row ----
     if (G.state === 'decision' && visible('fourth-down')) {
       release(t);
@@ -152,6 +168,9 @@
     // ---- live play: the same flags the buttons set ----
     touch.left = L; touch.right = R && !L; touch.up = U; touch.down = D && !U;
     hadDir = L || R || U || D;
+    // ⚠️ AN ACTION PRESS IS ONLY REMEMBERED WHILE SOMETHING CAN USE IT NOW. A tap flag stays set until a screen reads it, so a button pressed during the dead
+    // time between plays used to sit there and snap the NEXT play by itself the instant it lined up.
+    if (!ACTION_STATES[G.state]) { keep(p); return true; }
     if (A) touch.snap = true;
     if (B) touch.move = true;
     if (X) touch.dive = true;
