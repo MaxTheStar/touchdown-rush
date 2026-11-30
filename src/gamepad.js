@@ -155,6 +155,9 @@
       if (A) press('btn-onside'); else if (B) press('btn-kickoff');
       keep(p); return true;
     }
+    // 🦶 KICKING (Round 31, pick ②): field goals, punts and kickoffs took a tap or SPACE only. A makes the SAME three presses (aim, power, continue) by calling
+    // the kick screen's own tap(), once per press (edge-triggered), so a held button never counts twice.
+    if (G.state === 'kick' && window.KickGame && KickGame.isActive && KickGame.isActive()) { release(t); if (A) KickGame.tap(); keep(p); return true; }
     // The other team's drive (one player): A moves it along, exactly what a tap or SPACE does.
     if (G.state === 'dsim') { release(t); if (A && t.DefenseSim) t.DefenseSim.tap(); keep(p); return true; }
     // ---- the 4th-down panel: the face buttons pick a row ----
