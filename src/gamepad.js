@@ -54,8 +54,8 @@
   // ---- 🎮 POP-UPS (Round 29, pick ⑧): a controller could play a drive but never open the Season screen, answer a card or close anything. While any
   // pop-up is open the stick/D-pad moves a gold highlight between its buttons, A presses the highlighted one, B closes the pop-up. The game itself gets
   // no input meanwhile (a pop-up is a pause for the fingers too). The highlight starts on the pop-up's PRIMARY button (`.yes`, e.g. LET'S PLAY) when it has one.
-  const OVERLAYS = '.ov, #sp-panel, #mr-panel, #ha-panel, #sc-modal, #toss-panel';   // #toss-panel = the coin toss card (found by the final check: it is not an .ov, and G.state stays 'menu' under it)
-  const FOCUSABLE = '.ov-btn, .st-sw, .st-op, [data-act], [data-a], [data-pred], [data-ct], .dr-mini, .dr-tab, button, .choice, .ts-btn, .ts-opt';   // .ts-* = the coin toss card
+  const OVERLAYS = '.ov, #sp-panel, #mr-panel, #ha-panel, #sc-modal, #toss-panel, #pen-panel, #flag-panel';   // #toss-panel = the coin toss card (found by the final check: it is not an .ov, and G.state stays 'menu' under it)
+  const FOCUSABLE = '.ov-btn, .st-sw, .st-op, [data-act], [data-a], [data-pred], [data-ct], .dr-mini, .dr-tab, button, .choice, .ts-btn, .ts-opt, .pn-choice, .fl-choice';   // .ts-* = the coin toss card
   const isPrimary = e => e.classList.contains('yes') || e.classList.contains('go');
   const shown = el => { if (!el) return false; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   function topOverlay() {
@@ -97,6 +97,7 @@
   function overlayFrame(p, A, B, L, R, U, D) {
     const ov = topOverlay();
     if (!ov) { clearFocus(); return false; }
+    clearField();
     // Start still resumes a paused game (the pause card is itself a pop-up, so it would otherwise swallow the button that opened it)
     if (edge(p, 9) && window.TDPause && TDPause.isPaused && TDPause.isPaused()) { try { TDPause.resume(); } catch (e) {} return true; }
     if (focusEl && !focusEl.isConnected && focusIdx >= 0) { const f3 = focusables(ov); if (f3.length) setFocus(f3[Math.min(focusIdx, f3.length - 1)]); }   // a rebuild between frames
@@ -107,6 +108,61 @@
     if (!dir) navDirAt = 0;
     if (A) overlayPress(ov); else if (B) overlayClose(ov);
     return true;
+  }
+
+  // ---- 🔀 FIELD BUTTONS (Round 31, pick ④): the other on-screen buttons (formation, trick, motion, timeout, fair catch, a defense call, ice the kicker...) were out of a
+  // controller's reach. The RIGHT STICK moves a gold highlight over whatever of them is showing (and so does the D-pad BETWEEN plays, when it is not steering anybody);
+  // Y presses the highlighted one. ⚠️ The LEFT stick always moves your player, the buttons that already have their own controller button are skipped, and the highlight
+  // lets go as soon as you steer, after 6 idle seconds, or when its button disappears, so Y goes back to meaning "hand it off".
+  const MOVING = { live: 1, pass: 1, loose: 1, kickoff: 1, dlive: 1, dpass: 1 };
+  const OWN_KEY = { 'btn-snap': 1, 'btn-1': 1, 'btn-2': 1, 'btn-3': 1, 'btn-hand': 1, 'btn-dive': 1, 'btn-pitch': 1, 'btn-throwaway': 1, 'btn-slide': 1, 'btn-pump': 1, 'btn-pause': 1, 'btn-hurdle': 1, 'btn-juke': 1, 'btn-fs': 1 };
+  const TOP_ROW = { 'btn-mute': 1, 'btn-view': 1, 'btn-mode': 1 };
+  const FIELD_SEL = '.btn[id], .dc-btn, .ice-btn, #ret-calls [data-c]';
+  let fieldEl = null, fieldAt = 0, rsHeld = false, rsAt = 0, fieldState = '';
+  function fieldItems() {
+    return [...document.querySelectorAll(FIELD_SEL)].filter(e => {
+      if (e.id && (OWN_KEY[e.id] || /^btn2?-(up|down|left|right)$/.test(e.id))) return false;
+      if (e.closest('#fourth-down, #pat-choice, #onside-panel')) return false;
+      if (!shown(e) || +getComputedStyle(e).opacity < 0.2) return false;
+      return true;
+    }).sort((a, b) => {
+      const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), side = r => (r.left + r.width / 2 < innerWidth / 2 ? 0 : 1);
+      return ((TOP_ROW[a.id] || 0) - (TOP_ROW[b.id] || 0)) || (side(A) - side(B)) || (A.top - B.top) || (A.left - B.left);
+    });
+  }
+  function clearField() { if (fieldEl) fieldEl.classList.remove('pad-focus'); fieldEl = null; }
+  function setField(e) { if (fieldEl && fieldEl !== e) fieldEl.classList.remove('pad-focus'); fieldEl = e; if (e) { styleOnce(); e.classList.add('pad-focus'); fieldAt = performance.now(); } }
+  // right / down = the next button, left / up = the previous one, going round the list in screen order (left side of the screen first, top to bottom). ⚠️ A plain
+  // ordered ring on purpose: "nearest button in that direction" was tried first and left some buttons that no direction could ever reach (found by testing).
+  function stepField(dx, dy) {
+    const f = fieldItems(); if (!f.length) { clearField(); return false; }
+    const i = fieldEl ? f.indexOf(fieldEl) : -1, back = (dx + dy) < 0;
+    setField(i < 0 ? f[back ? f.length - 1 : 0] : f[(i + (back ? f.length - 1 : 1)) % f.length]);
+    return true;
+  }
+  // returns true when the field buttons used this frame's input
+  function fieldFrame(p, G, Y) {
+    const now = performance.now();
+    if (G.state !== fieldState) { clearField(); fieldState = G.state; }     // the play moved on (a snap, a whistle): never carry a highlight into it
+    if (fieldEl && (!fieldEl.isConnected || !shown(fieldEl) || now - fieldAt > 6000)) clearField();
+    const moving = !!MOVING[G.state];
+    if (moving && (Math.abs(p.axes[0] || 0) > DZ || Math.abs(p.axes[1] || 0) > DZ)) clearField();      // you are steering: Y means "hand off" again
+    // direction from the right stick (one step per push, repeats if held), or, between plays, from the D-pad
+    let dx = 0, dy = 0;
+    const rx = p.axes[2] || 0, ry = p.axes[3] || 0;
+    if (Math.abs(rx) > 0.55 || Math.abs(ry) > 0.55) {
+      if (!rsHeld || now - rsAt > 300) { if (Math.abs(rx) > Math.abs(ry)) dx = Math.sign(rx); else dy = Math.sign(ry); rsAt = now; }
+      rsHeld = true;
+    } else rsHeld = false;
+    let used = false;
+    if (!moving) { if (edge(p, 14)) dx = -1; else if (edge(p, 15)) dx = 1; else if (edge(p, 12)) dy = -1; else if (edge(p, 13)) dy = 1; }
+    if (dx || dy) used = stepField(dx, dy);
+    if (Y && fieldEl) {
+      const e = fieldEl; clearField();
+      for (const type of ['pointerdown', 'pointerup']) e.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+      return true;
+    }
+    return used && !moving;
   }
 
   // ---- 🎮 BUTTON PROMPTS (Round 30, pick ⑧): `body.padmode` while the controller was the LAST thing used; a finger, the mouse or a key takes it straight off ----
@@ -161,6 +217,8 @@
     // 🦶 KICKING (Round 31, pick ②): field goals, punts and kickoffs took a tap or SPACE only. A makes the SAME three presses (aim, power, continue) by calling
     // the kick screen's own tap(), once per press (edge-triggered), so a held button never counts twice.
     if (G.state === 'kick' && window.KickGame && KickGame.isActive && KickGame.isActive()) { release(t); if (A) KickGame.tap(); keep(p); return true; }
+    // 🔀 the other on-screen buttons (right stick / D-pad between plays to highlight, Y to press)
+    if (fieldFrame(p, G, Y)) { keep(p); return true; }
     // The other team's drive (one player): A moves it along, exactly what a tap or SPACE does.
     if (G.state === 'dsim') { release(t); if (A && t.DefenseSim) t.DefenseSim.tap(); keep(p); return true; }
     // ---- the 4th-down panel: the face buttons pick a row ----
