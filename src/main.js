@@ -617,6 +617,7 @@ function update(time, delta) {
   // MAIN MENU: pick your team. On a computer, ← → flip teams and SPACE starts;
   // on the iPad the on-screen ◀ ▶ PLAY buttons do the same (see setupTouchButtons).
   if (G.state === 'menu') {
+    if (time >= (G.menuFitAt || 0)) { G.menuFitAt = time + 300; fitTeamMenu(); }   // the bars above can change at any moment (RESUME, streak, rotate)
     if (Phaser.Input.Keyboard.JustDown(keys.left))       menuNav(-1);
     else if (Phaser.Input.Keyboard.JustDown(keys.right)) menuNav(1);
     else if (Phaser.Input.Keyboard.JustDown(keys.snap))  startGameWithTeam();
@@ -4938,6 +4939,7 @@ function endGame() {
   if (G.state === 'gameover') return;   // the whistle only blows once
   G.gameOver = true;
   G.state = 'gameover';
+  if (hud.help) hud.help.setText('');   // no leftover "tackle whoever has the ball" on the final screen
   if (window.TDDrives) { TDDrives.closeAll('END OF GAME'); TDDrives.hideBreakButton(); }   // 📋
   // 📈 Finish the swing chart on the REAL result, not on wherever the last snap
   // left the estimate — the line has to end at 100% or 0% or the 📊 box score
@@ -5245,8 +5247,39 @@ function buildTeamMenu(scene) {
     fontSize: '17px', color: '#ffffff', align: 'center', lineSpacing: 6,
     stroke: '#000', strokeThickness: 3 }).setOrigin(0.5).setScrollFactor(0).setDepth(94);
 
+  // 📱 Everything except the dark cover rides in ONE holder, so a short screen can shrink the whole picture to fit between the real buttons.
+  M.holder = scene.add.container(0, 0, [M.card, M.swatch, M.title, M.abbr, M.preview, M.name, M.note, M.ratingBars])
+    .setScrollFactor(0).setDepth(94);
+
   G.menu = M;
   setMenuVisible(false);
+}
+
+// 📱 SHORT SCREENS: the picture is drawn on the canvas but the bars and buttons are real page buttons, so on a short phone they landed on
+// top of each other (RESUME over the team code, DIFFICULTY over the ratings card). This measures the free space between them and shrinks and
+// slides the picture into it. When it already fits (a tall phone, most computers) nothing changes.
+const MENU_ART = { top: 38, bottom: 536 };   // how far down the picture reaches, in canvas units
+function fitTeamMenu() {
+  const M = G.menu; if (!M || !M.holder) return;
+  const c = G.scene.game.canvas.getBoundingClientRect(); if (!c.width) return;
+  const k = c.width / 540, vh = window.innerHeight, tall = MENU_ART.bottom - MENU_ART.top;
+  // the part of the picture the TOP bars can hit: the heading and team code. (On wide screens the heading shrinks itself, so only the code.)
+  const wide = (window.innerWidth || 540) >= 700, left = c.left + (wide ? 180 : 100) * k, right = c.left + (wide ? 360 : 440) * k;
+  let top = Math.max(0, c.top), bottom = Math.min(vh, c.bottom);
+  for (const el of document.querySelectorAll('#menu-meta, #xp-bar, #chal-bar, #trophy-bar, #road-bar, #tm-resume-go, #tm-resume-x, #streak-flame')) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height && r.right > left && r.left < right && r.top < vh / 2) top = Math.max(top, r.bottom + 4);
+  }
+  for (const el of document.querySelectorAll('#tm-diff, #tm-play')) {
+    const r = el.getBoundingClientRect(); if (r.height) bottom = Math.min(bottom, r.top - 4);
+  }
+  let s = 1, y = 0;
+  if (c.top + MENU_ART.top * k < top || c.top + MENU_ART.bottom * k > bottom) {
+    s = Math.max(0.4, Math.min(1, (bottom - top) / (tall * k)));
+    const newTop = Math.max(top, Math.min(c.top + MENU_ART.top * k, bottom - tall * k * s));   // move it only as far as it must
+    y = (newTop - c.top) / k - MENU_ART.top * s;
+  }
+  M.holder.setScale(s).setPosition(270 - 270 * s, y);
 }
 
 // Show or hide all the menu pieces at once.
@@ -7158,6 +7191,7 @@ function updateHUD() {
 
 function ordinal(n) { return ['', '1ST', '2ND', '3RD', '4TH'][n] || n + 'TH'; }
 function describeSpot(yds) {
+  yds = Math.max(1, Math.min(99, Math.round(yds)));   // penalties and returns leave fractions ("own 27.00224146206109" was on screen)
   if (yds === 50) return '50';
   return yds < 50 ? `own ${yds}` : `opponent ${100 - yds}`;
 }

@@ -53,7 +53,7 @@
   const paintCoins = () => {
     const el = $('coin-amt'); if (!el) return;
     const n = coins();
-    el.textContent = n < 10000 ? String(n) : ((n / 1000 < 100 ? (n / 1000).toFixed(1) : Math.round(n / 1000)) + 'k');
+    el.textContent = n < 10000 ? String(n) : n >= 1e6 ? (n < 1e8 ? Math.floor(n / 1e5) / 10 : Math.floor(n / 1e6)) + 'M' : ((n / 1000 < 100 ? (n / 1000).toFixed(1) : Math.round(n / 1000)) + 'k');
   };
   const party = (el, emoji, label) => { if (window.TDShop && TDShop.celebrate) TDShop.celebrate(el, emoji, label); };
   const sting = k => { if (window.TDSound && TDSound.sting) TDSound.sting(k); };

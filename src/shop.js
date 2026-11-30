@@ -156,6 +156,7 @@
   // last one off the edge of a phone. The real number is always in the Pro Shop.
   function shortCoins(n) {
     if (n < 10000) return String(n);
+    if (n >= 1e6) return (n < 1e8 ? Math.floor(n / 1e5) / 10 : Math.floor(n / 1e6)) + 'M';   // 999,999,999 → "999M" (it read "1000000k")
     const k = n / 1000;
     return (k < 100 ? k.toFixed(1) : Math.round(k)) + 'k';
   }

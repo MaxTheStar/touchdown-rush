@@ -124,13 +124,16 @@
   const MENU_SEL = '.tm-btn, .meta-btn, .diff-btn, #tm-resume-go, #tm-resume-x, #xp-bar, #chal-bar, #trophy-bar, #road-bar, #btn-mute';   // every button on the front screen
   const onFrontScreen = () => !!document.body && document.body.classList.contains('menu');
   let fieldEl = null, fieldAt = 0, rsHeld = false, rsAt = 0, fieldState = '';
+  // ⚠️ ONLY WHAT A FINGER COULD ACTUALLY TAP: a button hidden UNDER a full-screen card (the defense card covers the top row, the 1P / 2P switch included) must never be
+  // offered, or a pad / key press could do something no finger can (found by testing: it switched to two-player in the middle of the other team's drive).
+  const reachable = e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h)); };
   function fieldItems() {
-    if (onFrontScreen()) return [...document.querySelectorAll(MENU_SEL)].filter(e => shown(e) && e.id !== 'tm-prev' && e.id !== 'tm-next')   // (left / right already flip teams)
+    if (onFrontScreen()) return [...document.querySelectorAll(MENU_SEL)].filter(e => shown(e) && reachable(e) && e.id !== 'tm-prev' && e.id !== 'tm-next')   // (left / right already flip teams)
       .sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return (Math.abs(A.top - B.top) > 12 ? A.top - B.top : A.left - B.left); });
     return [...document.querySelectorAll(FIELD_SEL)].filter(e => {
       if (e.id && (OWN_KEY[e.id] || /^btn2?-(up|down|left|right)$/.test(e.id))) return false;
       if (e.closest('#fourth-down, #pat-choice, #onside-panel')) return false;
-      if (!shown(e) || +getComputedStyle(e).opacity < 0.2) return false;
+      if (!shown(e) || +getComputedStyle(e).opacity < 0.2 || !reachable(e)) return false;
       return true;
     }).sort((a, b) => {
       const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), side = r => (r.left + r.width / 2 < innerWidth / 2 ? 0 : 1);
